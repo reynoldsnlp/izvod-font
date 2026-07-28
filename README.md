@@ -36,8 +36,8 @@ drove the selection:
 
 | Dataset | License | Role |
 |---|---|---|
-| [school_notebooks_RU](https://huggingface.co/datasets/ai-forever/school_notebooks_RU) | MIT | Primary corpus (real cursive-ish schoolwork) |
-| [HWR200](https://huggingface.co/datasets/AntiplagiatCompany/HWR200) | Apache 2.0 | Primary corpus (200 writers, largest permissively-licensed set) |
+| [school_notebooks_RU](https://huggingface.co/datasets/ai-forever/school_notebooks_RU) | MIT | Primary corpus — downloaded and processed, see below |
+| [HWR200](https://huggingface.co/datasets/AntiplagiatCompany/HWR200) | Apache 2.0 | Downloaded; processing deferred, see below |
 | [CoMNIST](https://github.com/GregVial/CoMNIST) | CC BY-SA 4.0 | Supplementary — isolated-letter baseline shapes only, no joining context |
 | HKR (Handwritten Kazakh/Russian) | CC BY-NC-ND | **Excluded** — NC/ND conflicts with shipping a derivative open font, unless authors grant an exception |
 | Digital Peter | — | **Excluded** — single 18th-century writer, not useful for corpus averaging |
@@ -48,11 +48,31 @@ individual samples in any publication; show only averaged/aggregated outputs.
 Raw downloaded data is not committed to the repo (see `data/README.md` and the
 root `.gitignore`).
 
+**school_notebooks_RU has been downloaded and processed**
+(`pipeline/segmentation/extract_words_school_notebooks.py`): its COCO
+annotations include word-level polygons + transcriptions directly (the
+`pupil_text` category), so extraction was a straightforward crop-and-save,
+yielding 294,123 real cursive word images with verified transcriptions
+(243,692 train / 25,138 val / 25,293 test; ~11GB, gitignored under
+`pipeline/segmentation/build/`).
+
+**HWR200 has been downloaded but processing is deferred.** Its annotations
+turned out to be page/document-level only (`sentences`/`full_text` for the
+whole photographed document, no line or word bounding boxes) — it's built
+for text-reuse/plagiarism-detection research (2,651 of 2,723 texts are
+labeled "Reuse"), not word-aligned OCR. Getting usable (image, text) pairs
+out of it needs real text-line detection + alignment first, which is closer
+to roadmap step 3 (the CTC/HTR segmentation stage) than to simple data prep,
+so it's on hold until that stage is actually being built — at which point
+HWR200 becomes another source to run through it.
+
 ## Layout
 
 - `data/` — dataset download scripts and notes (raw data itself is gitignored)
-- `pipeline/` — segmentation/alignment, contextual bucketing, shape averaging, vectorization (not yet implemented)
+- `pipeline/` — segmentation/alignment, contextual bucketing, shape averaging, vectorization; `pipeline/mvp/` holds the working non-contextual proof of concept (see below)
 - `fea/` — OpenType feature (`calt`) rule generation and font compilation (not yet implemented)
+
+Python tooling is managed with [`uv`](https://docs.astral.sh/uv/) (`pyproject.toml`/`uv.lock`); run scripts with `uv run <script>`. The one exception is FontForge's scripting API (`pipeline/mvp/build_font.py`), which must run under FontForge's own bundled Python via `fontforge -lang=py -script ...`, since the `fontforge` module is a compiled extension that isn't pip-installable.
 
 ## License
 
@@ -65,9 +85,31 @@ OFL's terms.
 ## Roadmap
 
 1. Scaffold & license groundwork *(done)*
-2. MVP: non-contextual average font (CoMNIST isolated letters → simple
-   per-letter shape averaging → plain font, no `calt` rules) to validate the
-   data → vector → font pipeline end to end
+2. MVP: non-contextual average font *(done, see `pipeline/mvp/`)* — CoMNIST
+   isolated letters → bounding-box-normalized pixel averaging, thresholded
+   (à la Mean Hand) → potrace → FontForge → a plain OTF (`Izvod-MVP.otf`, no
+   `calt` rules). This validated the full data → raster → vector → font
+   pipeline end to end. First pass treated each letter's folder as one
+   undifferentiated pool and produced distorted/unrecognizable shapes for a
+   handful of letters (Г, Д, Ж, П, Ф) — root cause turned out to be that
+   CoMNIST doesn't separate upper/lowercase: contributors freely mixed
+   block-print capitals with looped cursive lowercase in the same folder
+   (confirmed by eye, e.g. the "Д" folder mixes rectangular "Д" with looped
+   "д"), so naive averaging blended two unrelated shapes. Fixed by splitting
+   each letter's samples into two shape clusters via unsupervised k-means
+   before averaging (`pipeline/mvp/average_letters.py`), then a human
+   (looking at `case_review_*.png`) labels which cluster is upper/lower
+   (`pipeline/mvp/case_assignment.py`) — k-means only detects "these differ",
+   not which is which. For most letters the two clusters turned out to be
+   the *same* shape (contributors mostly wrote print-style regardless of
+   case), so both slots reuse the merged average there; a genuine split was
+   only found — and used — for Б, Г, Д, Ж, Л, П, Т, Ф, Ц, Ч, Ш, Щ. This
+   fixed Г, Д, П cleanly; Ж and Ф's lowercase clusters remain noisy (small,
+   high-variance samples, likely genuinely inconsistent cursive forms across
+   writers, not a pipeline bug). This kind of failure mode — naive averaging
+   blending unrelated shapes — is exactly the BIC Universal Typeface
+   Experiment's cautionary lesson, and is the concrete motivation for step
+   4's more principled, context-aware shape-averaging method.
 3. Segmentation pipeline: fine-tune a CTC-based HTR model (Kraken/PyLaia),
    use [`ctc-segmentation`](https://github.com/lumaku/ctc-segmentation) to
    extract per-letter crops labeled with left/right context from

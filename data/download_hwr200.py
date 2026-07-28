@@ -3,7 +3,7 @@
 
 This is ~44GB — run deliberately, not as part of routine setup.
 
-Usage: python download_hwr200.py
+Usage: uv run data/download_hwr200.py
 """
 from pathlib import Path
 

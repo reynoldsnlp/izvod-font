@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Download the school_notebooks_RU dataset (MIT license) from Hugging Face.
 
-Usage: python download_school_notebooks_ru.py
+Usage: uv run data/download_school_notebooks_ru.py
 """
 from pathlib import Path
 
