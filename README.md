@@ -1,10 +1,16 @@
-# Russian Cursive Handwriting Font
+# Izvod
 
 An original, free/open Russian cursive handwriting font, derived statistically
 from a corpus of real Russian handwriting rather than hand-drawn — with
 glyph shapes that depend on neighboring letters, the way cursive actually
 joins. This README tracks the research findings, working plan, and project
 layout.
+
+The name **izvod** (извод) is a term from Slavic textual criticism for a
+*recension* — a version of a manuscript tradition synthesized by comparing
+many individual witness copies. This font is, in the same sense, an izvod of
+Russian cursive: distilled from many real writers' hands rather than drawn
+by one.
 
 ## Is anyone doing this already?
 
@@ -48,6 +54,14 @@ root `.gitignore`).
 - `pipeline/` — segmentation/alignment, contextual bucketing, shape averaging, vectorization (not yet implemented)
 - `fea/` — OpenType feature (`calt`) rule generation and font compilation (not yet implemented)
 
+## License
+
+Code (everything except the font itself) is licensed under the **GNU GPLv3**
+(`LICENSE`). The font — once built — is licensed separately under the **SIL
+Open Font License 1.1** (`OFL.txt`), the standard license for open fonts; the
+compiled font files should carry/reference `OFL.txt` alongside them per the
+OFL's terms.
+
 ## Roadmap
 
 1. Scaffold & license groundwork *(done)*
@@ -68,5 +82,6 @@ root `.gitignore`).
 6. Evaluation: readability/naturalness review (ideally with native Russian
    speakers), comparison against the BIC/Mean Hand blandness failure mode,
    cross-renderer testing (browsers, LibreOffice, Word, Safari)
-7. Release under SIL OFL (font) / permissive license (code); target venues:
-   ICDAR/ICFHR, *Pattern Recognition*, or a Slavic-NLP/Digital Humanities venue
+7. Release Izvod under SIL OFL (font) / GPLv3 (code); target venues:
+   ICDAR/ICFHR, *Pattern Recognition*, or a Slavic-NLP/Digital Humanities
+   venue
