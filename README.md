@@ -110,10 +110,20 @@ OFL's terms.
    blending unrelated shapes — is exactly the BIC Universal Typeface
    Experiment's cautionary lesson, and is the concrete motivation for step
    4's more principled, context-aware shape-averaging method.
-3. Segmentation pipeline: fine-tune a CTC-based HTR model (Kraken/PyLaia),
-   use [`ctc-segmentation`](https://github.com/lumaku/ctc-segmentation) to
-   extract per-letter crops labeled with left/right context from
-   school_notebooks_RU/HWR200
+3. Segmentation pipeline *(done, see `pipeline/segmentation/htr/`)* — trained
+   a from-scratch CRNN (CNN + unidirectional LSTM + CTC) on the
+   school_notebooks_RU word crops (~9% character error rate after 15
+   epochs), then used [`ctc-segmentation`](https://github.com/lumaku/ctc-segmentation)
+   over its output to recover each character's position within its word.
+   Result: **1,563,588 character-level, in-context (left/right neighbor)
+   glyph crops** from 294,010 words. Two real bugs surfaced and were fixed:
+   a bidirectional LSTM (plus, independently, the CNN's own receptive field)
+   let the model "see ahead" and front-load a whole short word's recognition
+   into its first few frames, misaligning everything after; and
+   `ctc-segmentation`'s raw per-character span is a narrow confidence-peak
+   location, not a true boundary, so crops are built from the midpoints
+   between consecutive characters' peaks instead. Full account in
+   `pipeline/README.md`.
 4. Contextual shape averaging: bucket by (left, letter, right) with
    trigram → bigram → unconditioned back-off for sparse contexts; average via
    elastic shape analysis (SRVF, [`fdasrsf`](https://github.com/jdtuck/fdasrsf_python))

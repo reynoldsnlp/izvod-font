@@ -4,8 +4,10 @@ version = "0.1.0"
 description = "Izvod: a Russian cursive handwriting font derived statistically from a corpus of real handwriting"
 requires-python = ">=3.13"
 dependencies = [
+    "ctc-segmentation>=1.7.4",
     "huggingface-hub>=1.25.1",
     "numpy>=2.5.1",
     "pillow>=12.3.0",
     "scikit-learn>=1.9.0",
+    "torch>=2.13.0",
 ]
