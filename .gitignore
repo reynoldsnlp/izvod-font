@@ -3,4 +3,7 @@ data/raw
 __pycache__/
 pipeline/mvp/build/
 pipeline/segmentation/build/
+pipeline/averaging/build/
+pipeline/vectorize/build/
+fea/build/
 .DS_Store

@@ -70,7 +70,7 @@ HWR200 becomes another source to run through it.
 
 - `data/` — dataset download scripts and notes (raw data itself is gitignored)
 - `pipeline/` — segmentation/alignment, contextual bucketing, shape averaging, vectorization; `pipeline/mvp/` holds the working non-contextual proof of concept (see below)
-- `fea/` — OpenType feature (`calt`) rule generation and font compilation (not yet implemented)
+- `fea/` — OpenType feature (`calt`) rule generation and font compilation
 
 Python tooling is managed with [`uv`](https://docs.astral.sh/uv/) (`pyproject.toml`/`uv.lock`); run scripts with `uv run <script>`. The one exception is FontForge's scripting API (`pipeline/mvp/build_font.py`), which must run under FontForge's own bundled Python via `fontforge -lang=py -script ...`, since the `fontforge` module is a compiled extension that isn't pip-installable.
 
@@ -124,16 +124,58 @@ OFL's terms.
    location, not a true boundary, so crops are built from the midpoints
    between consecutive characters' peaks instead. Full account in
    `pipeline/README.md`.
-4. Contextual shape averaging: bucket by (left, letter, right) with
-   trigram → bigram → unconditioned back-off for sparse contexts; average via
-   elastic shape analysis (SRVF, [`fdasrsf`](https://github.com/jdtuck/fdasrsf_python))
-5. Font engineering: derive entry/exit-stroke equivalence classes from the
-   data (avoids a full 33×33 letter-pair rule matrix), generate `calt`
-   contextual-substitution rules programmatically via `fontTools.feaLib`,
-   verify with `hb-shape` regression tests
-6. Evaluation: readability/naturalness review (ideally with native Russian
+4. Contextual shape averaging *(done, see `pipeline/averaging/`)* —
+   bucketed the letter crops by (left, letter, right) with trigram → bigram
+   → unconditioned back-off (15,830 slots resolved to 9,220 unique groups).
+   Tried simple per-bucket pixel averaging first (like the MVP) but even
+   after fixing a real bug (stray ink from adjacent notebook lines
+   distorting the bounding box), it plateaus around 0.3-0.4 peak ink density
+   regardless of bucket size — correct rough topology, not a crisp
+   letterform, since real handwriting has more path variance than naive
+   pixel-stacking can align. Elastic shape analysis (SRVF, via
+   [`fdasrsf`](https://github.com/jdtuck/fdasrsf_python)'s closed-curve
+   Karcher mean) on the exact same data produces genuinely clean,
+   recognizable strokes — confirmed at full scale (9,215/9,220 groups
+   averaged successfully in ~4.7 hours; spot-checked against the identical
+   random sample that looked like blobs under raster averaging, now
+   uniformly clean). Two further gaps surfaced by directly checking "do
+   these actually look like letters" rather than trusting the metrics:
+   SRVF discards each glyph's relative scale/baseline (fixed —
+   `compute_scale_baseline.py` — validated against known ascender/descender
+   behavior), and loop letters (о, а, в, ...) needed real per-bucket hole
+   cutting, which only reliably works for 719/2,780 (26%) of loop-letter
+   buckets (rest safely fall back to solid; a fully robust fix needs joint
+   outer+hole registration, noted as follow-up research).
+5. Vectorization: first real test font *(done, see `pipeline/vectorize/`)*
+   — `Izvod-Test.otf`, one representative (non-contextual) shape per
+   letter, smoothed and correctly scaled/positioned via the fixes above.
+   The actual pipeline's shapes, assembled into an installable font and
+   rendered, for the first time. Confirms the mechanics work (smooth,
+   consistent baseline/sizing) but doesn't read as legible text yet —
+   expected, since these are unconnected fragments with no joining
+   mechanism, which is exactly what step 6 solves.
+6. Font engineering: `calt` contextual substitution *(done, see `fea/` and
+   `pipeline/README.md`)* — generates GSUB rules programmatically via
+   `fontTools.feaLib` so each letter's glyph is chosen from its actual
+   neighbors. A first attempt (one alternate glyph per distinct bucket,
+   matched by specific neighboring letter) surfaced and fixed two real
+   OpenType correctness bugs (cross-letter lookup interaction; rule-order
+   sensitivity around word-boundary `ignore sub` guards), but then hit a
+   hard scaling wall: the most common letters had hundreds of alternates
+   (о: 616), and each needed its neighbors' *entire* alternate set as
+   backtrack/lookahead context, producing a GSUB table too large for
+   OpenType's 16-bit offsets even with HarfBuzz's repacker (two full
+   compiles failed after ~30 minutes each). Fixed by deriving entry/exit
+   *shape-equivalence classes* empirically (k-means on each bucket's
+   entry/exit region shape, pooled across all 62 letters) and matching
+   context by class rather than specific letter — the approach originally
+   planned to avoid a 33×33 rule matrix, which the first attempt had
+   skipped. Result: 1,456 rules (down from 7,471), 699 glyphs (down from
+   9,166), compiles in under a second, verified via `hb-shape` across ~60
+   words/contexts with no crashes or unsubstituted gaps.
+7. Evaluation: readability/naturalness review (ideally with native Russian
    speakers), comparison against the BIC/Mean Hand blandness failure mode,
    cross-renderer testing (browsers, LibreOffice, Word, Safari)
-7. Release Izvod under SIL OFL (font) / GPLv3 (code); target venues:
+8. Release Izvod under SIL OFL (font) / GPLv3 (code); target venues:
    ICDAR/ICFHR, *Pattern Recognition*, or a Slavic-NLP/Digital Humanities
    venue
